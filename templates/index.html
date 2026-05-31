@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Smart Weather Monitoring Dashboard for Nagpur City — real-time IoT weather data from 15 stations across Nagpur.">
+    <title>Nagpur Weather Dashboard — Smart City IoT</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap 5.3 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Leaflet 1.9 -->
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+    <!-- ApexCharts -->
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.49.1/dist/apexcharts.min.js"></script>
+
+    <!-- Custom Styles -->
+    <link href="/static/css/style.css" rel="stylesheet">
+
+    <!-- Theme init (prevent FOUC) -->
+    <script>
+        (function(){
+            var t = localStorage.getItem('dashboard-theme') || 'light';
+            document.documentElement.setAttribute('data-bs-theme', t);
+        })();
+    </script>
+</head>
+<body>
+
+<!-- ==================== HEADER ==================== -->
+<header class="p-3 mb-4 border-bottom shadow-sm">
+    <div class="container-fluid d-flex justify-content-between align-items-center">
+        <!-- Left Side -->
+        <div class="d-flex flex-column">
+            <a href="/" class="text-decoration-none text-body">
+                <h4 class="mb-0 fw-bold">Nagpur Weather</h4>
+                <small class="text-muted">Smart City IoT Dashboard</small>
+            </a>
+        </div>
+        <!-- Right Side -->
+        <div class="d-flex align-items-center gap-3">
+            <span class="badge bg-success d-flex align-items-center gap-2 px-3 py-2 rounded-pill">
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                Live
+            </span>
+            <span class="fw-semibold text-muted" id="live-clock">--:--:-- IST</span>
+            <button id="theme-toggle" class="btn btn-outline-secondary d-flex align-items-center gap-2">
+                <i id="theme-icon" class="bi bi-sun-fill"></i> Toggle Theme
+            </button>
+        </div>
+    </div>
+</header>
+
+<!-- ==================== MAIN CONTENT ==================== -->
+<div class="dashboard-container">
+
+    <!-- City Stats Bar -->
+    <div class="stats-bar animate-fade-in" id="stats-bar">
+        <div class="stat-item">
+            <i class="bi bi-broadcast-pin" style="color:var(--accent-primary)"></i>
+            <span>Stations:</span>
+            <span class="stat-value" id="stat-total">--</span>
+        </div>
+        <div class="stat-item">
+            <span class="status-dot normal"></span>
+            <span>Normal:</span>
+            <span class="stat-value text-success-custom" id="stat-normal">--</span>
+        </div>
+        <div class="stat-item">
+            <span class="status-dot warning"></span>
+            <span>Warning:</span>
+            <span class="stat-value text-warning-custom" id="stat-warning">--</span>
+        </div>
+        <div class="stat-item">
+            <span class="status-dot critical"></span>
+            <span>Critical:</span>
+            <span class="stat-value text-danger-custom" id="stat-critical">--</span>
+        </div>
+        <div class="stat-item ms-auto">
+            <i class="bi bi-clock"></i>
+            <span>Updated:</span>
+            <span class="stat-value" id="stat-updated" style="font-size:.78rem;">--</span>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid" id="kpi-grid">
+        <div class="kpi-card temp animate-fade-in">
+            <div class="kpi-icon temp"><i class="bi bi-thermometer-half"></i></div>
+            <div class="kpi-label">Avg Temperature</div>
+            <div class="kpi-value" id="kpi-temp">--<span class="kpi-unit">°C</span></div>
+        </div>
+        <div class="kpi-card humidity animate-fade-in">
+            <div class="kpi-icon humidity"><i class="bi bi-droplet-half"></i></div>
+            <div class="kpi-label">Avg Humidity</div>
+            <div class="kpi-value" id="kpi-humidity">--<span class="kpi-unit">%</span></div>
+        </div>
+        <div class="kpi-card pressure animate-fade-in">
+            <div class="kpi-icon pressure"><i class="bi bi-speedometer"></i></div>
+            <div class="kpi-label">Avg Pressure</div>
+            <div class="kpi-value" id="kpi-pressure">--<span class="kpi-unit"> hPa</span></div>
+        </div>
+        <div class="kpi-card rainfall animate-fade-in">
+            <div class="kpi-icon rainfall"><i class="bi bi-cloud-rain-heavy"></i></div>
+            <div class="kpi-label">Total Rainfall</div>
+            <div class="kpi-value" id="kpi-rainfall">--<span class="kpi-unit"> mm</span></div>
+        </div>
+        <div class="kpi-card wind animate-fade-in">
+            <div class="kpi-icon wind"><i class="bi bi-wind"></i></div>
+            <div class="kpi-label">Avg Wind Speed</div>
+            <div class="kpi-value" id="kpi-wind">--<span class="kpi-unit"> km/h</span></div>
+        </div>
+        <div class="kpi-card direction animate-fade-in">
+            <div class="kpi-icon direction"><i class="bi bi-compass"></i></div>
+            <div class="kpi-label">Dominant Wind Dir</div>
+            <div class="kpi-value" id="kpi-direction" style="font-size:1.5rem;">--</div>
+        </div>
+    </div>
+
+    <!-- GIS Map -->
+    <div class="dash-card animate-fade-in" style="margin-bottom:1.5rem;">
+        <div class="dash-card-header">
+            <h5><i class="bi bi-geo-alt-fill" style="color:var(--accent-primary)"></i> GIS Station Map — Nagpur</h5>
+            <div class="time-range-group">
+                <span style="font-size:.75rem;color:var(--text-muted)">
+                    <i class="bi bi-pin-map"></i> 15 stations · Lat 21.1458° N, Lng 79.0882° E
+                </span>
+            </div>
+        </div>
+        <div class="map-wrapper">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <!-- Stations Table + Alerts -->
+    <div class="row g-4">
+        <!-- Station Table -->
+        <div class="col-lg-8">
+            <div class="dash-card animate-fade-in">
+                <div class="dash-card-header">
+                    <h5><i class="bi bi-broadcast" style="color:var(--accent-info)"></i> Weather Stations</h5>
+                    <span style="font-size:.75rem;color:var(--text-muted)">Click a row to view station details</span>
+                </div>
+                <div class="dash-card-body p-0">
+                    <div class="station-table-wrapper" style="max-height:480px;overflow-y:auto;">
+                        <table class="station-table" id="station-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Station</th>
+                                    <th>Temp</th>
+                                    <th>Humidity</th>
+                                    <th>Pressure</th>
+                                    <th>Rainfall</th>
+                                    <th>Wind</th>
+                                    <th>Dir</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="station-tbody">
+                                <tr><td colspan="9" class="empty-state"><i class="bi bi-arrow-repeat"></i> Loading stations…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts Panel -->
+        <div class="col-lg-4">
+            <div class="dash-card animate-fade-in">
+                <div class="dash-card-header">
+                    <h5><i class="bi bi-bell-fill" style="color:var(--accent-warning)"></i> Live Alerts</h5>
+                    <div class="d-flex gap-2">
+                        <span class="status-badge critical" style="font-size:.65rem;">
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+                            <span id="alert-active-count">0</span> Active
+                        </span>
+                        <span class="status-badge normal" style="font-size:.65rem;">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span id="alert-resolved-count">0</span> Resolved
+                        </span>
+                    </div>
+                </div>
+                <div class="dash-card-body">
+                    <div class="alert-feed" id="alerts-feed">
+                        <div class="empty-state">
+                            <i class="bi bi-shield-check"></i>
+                            <div>Loading alerts…</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /dashboard-container -->
+
+<!-- ==================== SCRIPTS ==================== -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/js/dashboard.js"></script>
+
+</body>
+</html>
